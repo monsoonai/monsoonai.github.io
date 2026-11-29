@@ -1,0 +1,275 @@
+/* ==========================================================================
+   Benykyms EBMS — Supabase cloud client
+   Replaces the shared password + role switcher with per-user login and shared
+   records. The local engine still renders; this file provides identity, data
+   loading and record-level sync.
+   ========================================================================== */
+(function () {
+  "use strict";
+  var cfg = window.CLOUD_CONFIG || {};
+  var KEY = "benykyms.cloud.session";
+  var session = null;
+  try { session = JSON.parse(localStorage.getItem(KEY) || "null"); } catch (e) {}
+
+  window.CLOUD_MODE = true;
+  window.CLOUD_META = cfg.meta || {};
+
+  var resolveReady;
+  window.CLOUD_READY = new Promise(function (resolve) { resolveReady = resolve; });
+
+  function esc(s) {
+    return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
+      return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c];
+    });
+  }
+  function saveSession(s) {
+    session = s;
+    try { localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) {}
+  }
+  function clearSession() {
+    session = null;
+    try { localStorage.removeItem(KEY); } catch (e) {}
+  }
+  async function authFetch(path, options) {
+    options = options || {};
+    var res = await fetch(cfg.url + path, {
+      method: options.method || "GET",
+      headers: Object.assign({
+        apikey: cfg.anon,
+        Authorization: "Bearer " + (options.token || (session && session.access_token) || cfg.anon),
+        "Content-Type": "application/json"
+      }, options.headers || {}),
+      body: options.body ? JSON.stringify(options.body) : undefined
+    });
+    return res;
+  }
+  async function login(identity, password) {
+    var input = String(identity || "").trim();
+    var email = input.indexOf("@") !== -1
+      ? input.toLowerCase()
+      : ((cfg.logins && cfg.logins[input.toUpperCase()]) || input.toLowerCase() + "@benykyms.co.ke");
+    var res = await fetch(cfg.url + "/auth/v1/token?grant_type=password", {
+      method: "POST",
+      headers: { apikey: cfg.anon, "Content-Type": "application/json" },
+      body: JSON.stringify({ email: email, password: password })
+    });
+    var body = await res.json().catch(function () { return {}; });
+    if (!res.ok) throw new Error(body.error_description || body.msg || "Login failed");
+    saveSession({
+      access_token: body.access_token,
+      refresh_token: body.refresh_token,
+      expires_at: Date.now() + (body.expires_in || 3600) * 1000 - 60000,
+      user: body.user
+    });
+  }
+  async function refresh() {
+    if (!session || !session.refresh_token) return false;
+    var res = await fetch(cfg.url + "/auth/v1/token?grant_type=refresh_token", {
+      method: "POST",
+      headers: { apikey: cfg.anon, "Content-Type": "application/json" },
+      body: JSON.stringify({ refresh_token: session.refresh_token })
+    });
+    if (!res.ok) return false;
+    var body = await res.json();
+    saveSession({
+      access_token: body.access_token, refresh_token: body.refresh_token,
+      expires_at: Date.now() + (body.expires_in || 3600) * 1000 - 60000,
+      user: body.user || session.user
+    });
+    return true;
+  }
+  async function ensureToken() {
+    if (!session) throw new Error("Not signed in");
+    if (session.expires_at && Date.now() > session.expires_at) {
+      var ok = await refresh();
+      if (!ok) throw new Error("Session expired");
+    }
+  }
+
+  async function loadProfile() {
+    var uid = session.user && session.user.id;
+    var res = await authFetch("/rest/v1/profiles?select=*&auth_user_id=eq." + encodeURIComponent(uid));
+    if (res.status === 401) {
+      if (await refresh()) return loadProfile();
+      throw new Error("Session expired");
+    }
+    if (!res.ok) throw new Error("Could not load profile");
+    var rows = await res.json();
+    if (!rows.length) throw new Error("No profile is linked to this login");
+    return rows[0];
+  }
+
+  async function loadRecords() {
+    var out = {}, offset = 0, page = 1000;
+    for (;;) {
+      var res = await authFetch("/rest/v1/records?select=collection,id,branch,data&order=collection,id&limit=" + page + "&offset=" + offset);
+      if (res.status === 401) {
+        if (await refresh()) continue;
+        throw new Error("Session expired");
+      }
+      if (!res.ok) throw new Error("Could not load records (" + res.status + ")");
+      var rows = await res.json();
+      rows.forEach(function (r) {
+        (out[r.collection] = out[r.collection] || []).push(r.data);
+      });
+      if (rows.length < page) break;
+      offset += page;
+    }
+    return out;
+  }
+
+  function showLogin(message) {
+    var app = document.getElementById("app");
+    if (!app) return;
+    app.innerHTML =
+      '<div class="cloud-login"><div class="cloud-card">' +
+      '<img src="' + (window.BENYKYMS_LOGO || "assets/logo.png") + '" alt="" class="cloud-logo">' +
+      '<div class="cloud-brand">BENYKYMS</div><h1>Sign in</h1>' +
+      '<p>Use your work email or employee number.</p>' +
+      '<label>Email or employee number</label><input id="cloudNumber" autocomplete="username" placeholder="benson.mwaura@benykyms.co.ke or DIR001">' +
+      '<label>Password</label><input id="cloudPass" type="password" autocomplete="current-password">' +
+      '<div class="cloud-error" id="cloudError">' + esc(message || "") + "</div>" +
+      '<button id="cloudLogin" class="btn primary">Sign in</button>' +
+      '<div class="cloud-foot">Benykyms System · authorised users only</div>' +
+      "</div></div>";
+    var go = async function () {
+      var btn = document.getElementById("cloudLogin");
+      btn.disabled = true;
+      document.getElementById("cloudError").textContent = "";
+      try {
+        await login(document.getElementById("cloudNumber").value, document.getElementById("cloudPass").value);
+        var profile = await loadProfile();
+        await startApp(profile);
+      } catch (e) {
+        document.getElementById("cloudError").textContent = e.message || String(e);
+        btn.disabled = false;
+      }
+    };
+    document.getElementById("cloudLogin").addEventListener("click", go);
+    document.getElementById("cloudPass").addEventListener("keydown", function (e) { if (e.key === "Enter") go(); });
+    document.getElementById("cloudNumber").focus();
+  }
+
+  async function startApp(profile) {
+    if (!profile.active) throw new Error("This account is inactive");
+    if (["director", "hr", "marketing"].indexOf(profile.role) !== -1) profile.branch = "All";
+    window.CLOUD_PROFILE = profile;
+    window.CLOUD_COLLECTIONS = await loadRecords();
+    resolveReady();
+  }
+
+  // ---------------------------------------------------------------- sync
+  var last = {}, syncTimer = null, syncing = false;
+  function keyOf(collection, id) { return collection + "|" + id; }
+  function snapshot(collections) {
+    var snap = {};
+    Object.keys(collections).forEach(function (c) {
+      (collections[c] || []).forEach(function (r) {
+        if (r && r.id != null) snap[keyOf(c, r.id)] = JSON.stringify(r);
+      });
+    });
+    return snap;
+  }
+  async function rpc(fn, args) {
+    await ensureToken();
+    var res = await authFetch("/rest/v1/rpc/" + fn, { method: "POST", body: args });
+    var body = await res.json().catch(function () { return {}; });
+    if (!res.ok) throw new Error(body.message || body.hint || "Request failed");
+    return body;
+  }
+  async function syncNow() {
+    if (!session || syncing || !window.CRM || !window.CRM.state) return;
+    syncing = true;
+    try {
+      await ensureToken();
+      var collections = window.CRM.state.collections;
+      var upserts = [], deletes = [];
+      Object.keys(collections).forEach(function (c) {
+        if (c === "leaveRequests" && window.CLOUD_PROFILE && window.CLOUD_PROFILE.role !== "staff") return;
+        var seen = {};
+        (collections[c] || []).forEach(function (r) {
+          if (!r || r.id == null) return;
+          seen[keyOf(c, r.id)] = 1;
+          var json = JSON.stringify(r);
+          if (last[keyOf(c, r.id)] !== json) {
+            upserts.push({ collection: c, id: r.id, branch: r.branch || null, data: r, updated_at: new Date().toISOString(), updated_by: session.user.id });
+          }
+        });
+        Object.keys(last).forEach(function (k) {
+          var parts = k.split("|");
+          if (parts[0] === c && !seen[k]) deletes.push({ collection: c, id: parts.slice(1).join("|") });
+        });
+      });
+      for (var i = 0; i < upserts.length; i += 200) {
+        var batch = upserts.slice(i, i + 200);
+        var res = await authFetch("/rest/v1/records?on_conflict=collection,id", {
+          method: "POST", headers: { Prefer: "resolution=merge-duplicates,return=minimal" }, body: batch
+        });
+        if (!res.ok) throw new Error("Save failed (" + res.status + ")");
+      }
+      for (var d = 0; d < deletes.length; d += 100) {
+        var chunk = deletes.slice(d, d + 100);
+        var byCollection = {};
+        chunk.forEach(function (x) { (byCollection[x.collection] = byCollection[x.collection] || []).push(x.id); });
+        for (var col in byCollection) {
+          var ids = byCollection[col].map(function (id) { return '"' + String(id).replace(/"/g, '\\"') + '"'; }).join(",");
+          var del = await authFetch("/rest/v1/records?collection=eq." + encodeURIComponent(col) + "&id=in.(" + encodeURIComponent(ids) + ")", { method: "DELETE" });
+          if (!del.ok) throw new Error("Delete failed (" + del.status + ")");
+        }
+      }
+      last = snapshot(collections);
+    } catch (e) {
+      console.error("cloud sync", e);
+      if (window.CRM && window.CRM.toast) window.CRM.toast("Cloud save failed: " + e.message, "error");
+    } finally {
+      syncing = false;
+    }
+  }
+  window.CLOUD_SYNC = function () {
+    clearTimeout(syncTimer);
+    syncTimer = setTimeout(syncNow, 900);
+  };
+  window.CLOUD_RELOAD = async function () {
+    if (!window.CRM) return;
+    await ensureToken();
+    window.CLOUD_COLLECTIONS = await loadRecords();
+    window.CRM.state.collections = window.CLOUD_COLLECTIONS;
+    last = snapshot(window.CLOUD_COLLECTIONS);
+    window.CRM.render();
+  };
+  window.CLOUD_LOGOUT = function () {
+    clearSession();
+    location.reload();
+  };
+  window.CLOUD_DECIDE_LEAVE = function (id, decision, comment) {
+    return rpc("decide_leave", { p_leave_id: id, p_decision: decision, p_comment: comment || "" });
+  };
+  window.CLOUD_CANCEL_LEAVE = function (id) {
+    return rpc("cancel_leave", { p_leave_id: id });
+  };
+
+  function addTopbarActions() {
+    var host = document.querySelector(".topbar-actions");
+    if (!host || document.getElementById("cloudSignOut")) return;
+    var b = document.createElement("button");
+    b.className = "btn sm ghost";
+    b.id = "cloudSignOut";
+    b.textContent = "Sign out";
+    b.addEventListener("click", window.CLOUD_LOGOUT);
+    host.appendChild(b);
+  }
+
+  async function boot() {
+    if (!session) { showLogin(""); return; }
+    try {
+      await ensureToken();
+      var profile = await loadProfile();
+      await startApp(profile);
+      setTimeout(addTopbarActions, 600);
+    } catch (e) {
+      clearSession();
+      showLogin(e.message || "Please sign in");
+    }
+  }
+  boot();
+})();
