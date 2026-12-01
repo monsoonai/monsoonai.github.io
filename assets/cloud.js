@@ -155,6 +155,11 @@
     if (["director", "hr", "marketing"].indexOf(profile.role) !== -1) profile.branch = "All";
     window.CLOUD_PROFILE = profile;
     window.CLOUD_COLLECTIONS = await loadRecords();
+    if (window.CLOUD_COLLECTIONS.notifications) {
+      window.CLOUD_COLLECTIONS.notifications = window.CLOUD_COLLECTIONS.notifications.filter(function (n) {
+        return n.employeeId === profile.employee_id;
+      });
+    }
     last = snapshot(window.CLOUD_COLLECTIONS);
     resolveReady();
   }
@@ -262,8 +267,11 @@
       if (!res.ok) return;
       var rows = await res.json();
       var byCollection = { leaveRequests: [], notifications: [] };
+      var profileId = (window.CLOUD_PROFILE || {}).employee_id;
       rows.forEach(function (r) {
-        if (byCollection[r.collection]) byCollection[r.collection].push(r.data);
+        if (!byCollection[r.collection]) return;
+        if (r.collection === "notifications" && r.data.employeeId !== profileId) return;
+        byCollection[r.collection].push(r.data);
       });
       var C = window.CRM;
       var beforePending = (C.coll("leaveRequests") || []).filter(function (l) { return l.status === "Pending"; }).length;
@@ -283,14 +291,15 @@
         C.state.collections[coll] = Object.keys(byId).map(function (id) { return byId[id]; });
       });
 
+      var newNotes = [];
       if (isApprover()) {
         var me = window.CLOUD_PROFILE.employee_id;
         var notes = C.coll("notifications") || [];
         (C.coll("leaveRequests") || []).filter(function (l) { return l.status === "Pending"; }).forEach(function (l) {
           var already = notes.some(function (n) { return n.leaveId === l.id && n.employeeId === me; });
           if (already) return;
-          notes.unshift({
-            id: C.nextId("NTF", notes),
+          var note = {
+            id: "NTF-" + Date.now().toString(36).toUpperCase() + "-" + Math.random().toString(36).slice(2, 6).toUpperCase(),
             employeeId: me,
             leaveId: l.id,
             branch: l.branch || window.CLOUD_PROFILE.branch || null,
@@ -299,13 +308,25 @@
             read: false,
             at: new Date().toISOString(),
             link: "leave"
-          });
+          };
+          notes.unshift(note); newNotes.push(note);
           addedNotes = true; changed = true;
         });
       }
 
+      if (newNotes.length) {
+        var save = await authFetch("/rest/v1/records?on_conflict=collection,id", {
+          method: "POST", headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
+          body: newNotes.map(function (n) { return { collection: "notifications", id: n.id, branch: n.branch, data: n }; })
+        });
+        if (save.ok) {
+          newNotes.forEach(function (n) { last[keyOf("notifications", n.id)] = JSON.stringify(n); });
+        } else {
+          console.error("notification save", save.status, await save.text());
+        }
+      }
+
       if (changed && C.state.ui.page === "leave") C.render();
-      if (addedNotes) C.persist();
       var afterPending = (C.coll("leaveRequests") || []).filter(function (l) { return l.status === "Pending"; }).length;
       if (afterPending > beforePending && isApprover()) {
         C.toast("New leave request awaiting your decision.");
