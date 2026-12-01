@@ -1282,6 +1282,88 @@
     }
   };
 
+  // ================================================================ MY SALARY
+  C.pages.salary = {
+    render: function () {
+      var me = (C.hr && C.hr.currentEmployee) ? C.hr.currentEmployee() : null;
+      var isDirector = S.ui.role === "director" || (me && /director/i.test(me.position || ""));
+      if (isDirector) {
+        return '<div class="stack"><div class="card"><div class="card-body">' +
+          '<div class="callout warn">' + C.icon("shieldCheck") + "<div><b>Directors are employers, not employees.</b><br>" +
+          "No salary or payslip is recorded for a Director. Director remuneration and drawings are handled outside the payroll register.</div></div>" +
+          "</div></div></div>";
+      }
+      if (!me) return C.ui.empty("wallet", "No employee profile", "Your login is not linked to an employee record.");
+      var gross = C.employeeGross(me);
+      var calc = C.statutory(gross);
+      var slips = C.coll("payslips").filter(function (p) { return p.employeeId === me.id; })
+        .sort(function (a, b) { return b.month.localeCompare(a.month); });
+      var latest = slips[0];
+      var basic = latest ? latest.basic : (me.salary || 0);
+      var house = latest ? latest.houseAllowance : (me.houseAllowance || 0);
+      var transport = latest ? latest.transportAllowance : (me.transportAllowance || 0);
+      var paye = latest ? latest.paye : calc.paye;
+      var nssf = latest ? latest.nssf : calc.nssf;
+      var shif = latest ? latest.shif : calc.shif;
+      var housing = latest ? latest.housing : calc.housing;
+      var net = latest ? latest.net : calc.net;
+      var grossNow = latest ? latest.gross : calc.gross;
+
+      if (!basic && !grossNow) {
+        return '<div class="stack"><div class="card"><div class="card-body">' +
+          '<div class="callout warn">' + C.icon("lock") + "<div>No salary has been set for your profile yet. Please contact HR.</div></div>" +
+          "</div></div></div>";
+      }
+
+      var slipRows = slips.length ? slips.map(function (p) {
+        return "<tr><td>" + C.monthLabel(p.month) + '</td><td class="num">' + C.money(p.gross) +
+          '</td><td class="num" style="font-weight:600">' + C.money(p.net) +
+          '</td><td><span class="badge ' + (p.status === "Paid" ? "green" : p.status === "Approved" ? "cyan" : "amber") + '">' +
+          C.esc(p.status) + '</span></td><td class="actions"><button class="btn sm ghost" data-action="payslipOpen" data-id="' +
+          p.id + '">View</button></td></tr>';
+      }).join("") : '<tr><td colspan="5">' + C.ui.empty("wallet", "No payslips yet") + "</td></tr>";
+
+      var deductionRows = [
+        ["PAYE", paye], ["NSSF", nssf], ["SHIF", shif], ["Housing levy", housing]
+      ].map(function (d) {
+        return "<tr><td>" + d[0] + '</td><td class="num">' + C.money(d[1]) + "</td></tr>";
+      }).join("");
+
+      return '<div class="stack">' +
+        '<div class="card"><div class="card-body"><div class="row wrap" style="gap:14px">' +
+          '<div style="width:52px;height:52px;border-radius:13px;background:linear-gradient(140deg,rgba(21,86,168,.22),rgba(47,127,209,.22));display:grid;place-items:center;font-weight:700;font-size:16px">' +
+          C.initials(me.fullName) + "</div>" +
+          '<div style="min-width:0;flex:1"><div class="row" style="gap:6px;margin-bottom:4px">' +
+          '<span class="badge green">' + C.esc(me.status || "Active") + '</span><span class="badge muted">' + C.esc(me.number) + "</span></div>" +
+          '<h2 style="font-size:18px">' + C.esc(me.fullName) + "</h2>" +
+          '<div class="tiny muted">' + C.esc(me.position) + " · " + C.esc(C.deptName(me.departmentId)) + " · " + C.esc(me.branch) + " branch</div></div>" +
+          '<div class="right"><span class="badge amber">Private to you</span></div>' +
+        "</div></div></div>" +
+        '<div class="kpi-grid">' +
+          '<div class="kpi"><div class="kpi-label">Basic salary</div><div class="kpi-value">' + C.money(basic) + '</div><div class="kpi-foot">per month</div></div>' +
+          '<div class="kpi c-info"><div class="kpi-label">Gross pay</div><div class="kpi-value">' + C.money(grossNow) + '</div><div class="kpi-foot">basic + allowances</div></div>' +
+          '<div class="kpi c-ok"><div class="kpi-label">Net pay</div><div class="kpi-value">' + C.money(net) + '</div><div class="kpi-foot">after statutory deductions</div></div>' +
+        "</div>" +
+        '<div class="grid split-2-1">' +
+          '<div class="card"><div class="card-head"><div><h3>Salary breakdown</h3><p>Current monthly package</p></div></div>' +
+            '<div class="card-body"><div class="table-wrap"><table class="data"><tbody>' +
+              '<tr><td>Basic salary</td><td class="num">' + C.money(basic) + "</td></tr>" +
+              '<tr><td>House allowance</td><td class="num">' + C.money(house) + "</td></tr>" +
+              '<tr><td>Transport allowance</td><td class="num">' + C.money(transport) + "</td></tr>" +
+              '<tr><td style="font-weight:600">Gross pay</td><td class="num" style="font-weight:600">' + C.money(grossNow) + "</td></tr>" +
+              '<tr><td colspan="2" class="tiny faint" style="padding-top:12px">Statutory deductions</td></tr>' +
+              deductionRows +
+              '<tr><td style="font-weight:700">Net pay</td><td class="num" style="font-weight:700">' + C.money(net) + "</td></tr>" +
+            "</tbody></table></div></div></div>" +
+          '<div class="card"><div class="card-head"><div><h3>My payslips</h3><p>Private to you</p></div></div>' +
+            '<div class="card-body flush"><div class="table-wrap"><table class="data"><thead><tr><th>Month</th><th class="num">Gross</th><th class="num">Net</th><th>Status</th><th></th></tr></thead><tbody>' +
+            slipRows + "</tbody></table></div></div></div>" +
+        "</div>" +
+        '<div class="hint">Salary figures are only visible to you and to HR/Finance/Directors. If something looks wrong, raise it with HR.</div>' +
+        "</div>";
+    }
+  };
+
   // ================================================================ SELF-SERVICE
   C.pages.self = {
     render: function () {
