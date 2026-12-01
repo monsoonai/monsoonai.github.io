@@ -260,7 +260,7 @@
     return ["director", "hr", "bm_thika", "bm_muranga"].indexOf((window.CLOUD_PROFILE || {}).role) !== -1;
   }
   async function pollInbox() {
-    if (!session || document.hidden || !window.CRM || document.querySelector(".modal")) return;
+    if (!session || !window.CRM || document.querySelector(".modal")) return;
     try {
       await ensureToken();
       var res = await authFetch("/rest/v1/records?select=collection,id,branch,data&collection=in.(leaveRequests,notifications)&order=collection,id");
@@ -335,6 +335,8 @@
       console.error("inbox poll", e);
     }
   }
+  window.CLOUD_POLL = pollInbox;
+
   function startInboxPolling() {
     if (inboxTimer) clearInterval(inboxTimer);
     setTimeout(pollInbox, 2500);
