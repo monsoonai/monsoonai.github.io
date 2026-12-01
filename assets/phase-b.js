@@ -238,89 +238,152 @@
 
   // ---------------------------------------------------------------- template
   var DOC_CSS = [
+    "@page{size:A4;margin:12mm}",
     "*{box-sizing:border-box}",
-    "body{font-family:'DejaVu Sans',system-ui,'Segoe UI',Arial,sans-serif;color:#15203a;margin:0;padding:34px 40px;background:#fff}",
-    ".doc{max-width:820px;margin:0 auto}",
-    ".top{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:2px solid #053B87;padding-bottom:12px}",
-    ".brand{display:flex;gap:12px;align-items:center}",
-    ".brand img{width:58px;height:58px;border-radius:50%}",
-    ".brand h1{font-size:17px;margin:0;color:#053B87;letter-spacing:.03em}",
-    ".brand .line{font-size:10px;color:#5b6a80;line-height:1.5}",
-    ".branch{text-align:right;font-size:10px;color:#5b6a80;line-height:1.55}",
-    ".branch b{color:#053B87;font-size:11px}",
-    ".titlebar{display:flex;justify-content:space-between;align-items:flex-start;margin-top:16px}",
-    ".titlebar h2{font-size:22px;margin:0;color:#053B87;text-transform:uppercase;letter-spacing:.08em}",
-    ".titlebar .num{font-size:12px;color:#FA5C3B;font-weight:700;margin-top:4px}",
-    ".meta{border:1px solid #dbe3ef;border-radius:6px;padding:8px 10px;font-size:10px;min-width:240px}",
-    ".meta div{display:flex;justify-content:space-between;gap:18px;padding:2px 0}",
-    ".meta .k{color:#7a8aa3;text-transform:uppercase;letter-spacing:.06em;font-size:8.5px}",
-    ".meta .v{font-weight:600;color:#15203a}",
-    ".parties{display:flex;justify-content:space-between;gap:20px;margin-top:16px;font-size:11px}",
-    ".parties .k{font-size:8.5px;text-transform:uppercase;letter-spacing:.08em;color:#7a8aa3}",
-    ".parties .name{font-weight:700;color:#053B87;font-size:12px;margin-top:2px}",
-    "table{width:100%;border-collapse:collapse;margin-top:14px;font-size:11.5px}",
-    "th{background:#053B87;color:#fff;text-align:left;padding:7px 8px;font-size:9.5px;text-transform:uppercase;letter-spacing:.05em}",
-    "th:last-child,td:last-child{text-align:right}",
-    "th:nth-child(2),td:nth-child(2){text-align:right}",
-    "th:nth-child(3),td:nth-child(3){text-align:right}",
-    "td{padding:7px 8px;border-bottom:1px solid #e3e9f2;vertical-align:top}",
-    ".totals{width:290px;margin-left:auto;margin-top:10px;font-size:11.5px}",
-    ".totals div{display:flex;justify-content:space-between;padding:3px 0}",
-    ".totals .grand{border-top:2px solid #FA5C3B;margin-top:5px;padding-top:7px;font-size:14px;font-weight:700;color:#FA5C3B}",
-    ".notes{margin-top:18px;font-size:10.5px;color:#3c4b63;line-height:1.65;border-top:1px solid #e3e9f2;padding-top:10px}",
-    ".notes h3{margin:0 0 5px;font-size:10px;text-transform:uppercase;letter-spacing:.07em;color:#053B87}",
-    ".notes ul{margin:0;padding-left:16px}",
-    ".pay{margin-top:14px;padding:10px 12px;border:1px solid #dbe3ef;border-radius:6px;font-size:10px;line-height:1.6}",
-    ".pay h3{margin:0 0 4px;font-size:9px;text-transform:uppercase;letter-spacing:.07em;color:#053B87}",
-    ".sign{display:flex;gap:36px;margin-top:34px;font-size:10px}",
-    ".sign div{flex:1;border-top:1px solid #9aa8bd;padding-top:5px;color:#52617a}",
-    ".foot{margin-top:24px;border-top:1px solid #e3e9f2;padding-top:7px;font-size:8.5px;color:#8595ad;display:flex;justify-content:space-between}",
-    ".stamp{font-size:10px;letter-spacing:.18em;color:#FA5C3B;font-weight:700}",
-    "@media print{body{padding:0}.doc{max-width:none}}"
+    "body{font-family:'DejaVu Sans',system-ui,'Segoe UI',Arial,sans-serif;color:#0B1B33;margin:0;background:#fff}",
+    ".doc{max-width:800px;margin:0 auto;padding:24px 30px 14px;min-height:250mm;display:flex;flex-direction:column}",
+    ".head{display:grid;grid-template-columns:88px 1fr 156px;gap:12px;align-items:start}",
+    ".head .logo img{width:78px;height:78px;border-radius:50%;display:block}",
+    ".company{text-align:center;padding-top:2px}",
+    ".company h1{font-size:23px;color:#053B87;margin:0 0 5px;letter-spacing:.045em;font-weight:700}",
+    ".company p{margin:1px 0;font-size:10.5px;color:#15203A;line-height:1.4}",
+    ".company .branch{font-weight:700;color:#053B87;margin-top:3px}",
+    ".docid{text-align:right}",
+    ".docid .label{font-size:11.5px;color:#FA5C3B;font-weight:700;text-transform:uppercase;letter-spacing:.04em}",
+    ".docid .no{font-size:15px;color:#FA5C3B;font-weight:700;margin-top:3px}",
+    ".docid img.qr{width:88px;height:88px;margin-top:9px;display:block;margin-left:auto}",
+    ".rule{height:3px;background:#053B87;margin:16px 0 20px}",
+    ".parties{display:flex;justify-content:space-between;gap:24px;align-items:flex-start}",
+    ".recipient{font-size:11.5px;line-height:1.55;max-width:48%;padding-top:2px}",
+    ".recipient b{display:block;font-size:12px;margin-bottom:3px}",
+    ".recipient .name{font-weight:600}",
+    ".meta{border-collapse:collapse;width:310px;font-size:11px}",
+    ".meta td{padding:7px 9px}",
+    ".meta td.k{background:#053B87;color:#fff;width:46%;font-weight:500;border:1px solid #fff}",
+    ".meta td.v{background:#fff;border:1px solid #053B87;text-align:right}",
+    ".section{font-size:16px;margin:25px 0 2px;font-weight:700;color:#0B1B33}",
+    ".section-rule{height:1px;background:#053B87;margin:6px 0 18px}",
+    ".notes{font-size:10.5px;line-height:1.6;margin-bottom:15px}",
+    ".notes h3{font-size:13px;margin:0 0 8px;color:#0B1B33}",
+    ".notes ul{margin:0 0 8px 18px;padding:0}",
+    ".notes li{margin:4px 0}",
+    ".terms{font-size:10.5px;margin:6px 0 0}",
+    ".terms b{color:#0B1B33}",
+    ".items{width:100%;border-collapse:collapse;font-size:10.5px;margin-top:10px}",
+    ".items th{background:#053B87;color:#fff;padding:8px;text-align:left;font-weight:600}",
+    ".items th.num,.items td.num{text-align:right}",
+    ".items th.qty,.items td.qty{text-align:center;width:76px}",
+    ".items td{padding:7px 8px;border-bottom:1px solid #DBE3EF;vertical-align:top}",
+    ".items td.num{white-space:nowrap}",
+    ".totals{width:310px;margin-left:auto;margin-top:0;border-collapse:collapse;font-size:11px}",
+    ".totals td{padding:7px 9px;border:1px solid #DBE3EF}",
+    ".totals td.l{text-align:right;font-weight:600}",
+    ".totals td.v{text-align:right;width:120px}",
+    ".totals tr.grand td{background:#053B87;color:#fff;border-color:#053B87;font-weight:700}",
+    ".pay{margin-top:13px;font-size:10px;line-height:1.55;color:#33465F}",
+    ".pay b{color:#053B87}",
+    ".sign{display:flex;gap:40px;margin-top:28px;font-size:10px;color:#52617A}",
+    ".sign div{flex:1;border-top:1px solid #9AA8BD;padding-top:5px}",
+    ".foot{margin-top:auto;border-top:1px solid #053B87;padding-top:8px;font-size:10px;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}",
+    ".foot .tel{color:#FA5C3B}",
+    ".foot .mail{color:#053B87}",
+    "@media print{body{background:#fff}.doc{max-width:none;min-height:270mm;padding:0}.foot{position:fixed;left:0;right:0;bottom:0;background:#fff}}"
   ].join("");
+
+  var HEAD_LABEL = {
+    Quotation: "QUOTE #", Proforma: "PROFORMA #", TaxInvoice: "INVOICE #",
+    DeliveryNote: "DELIVERY NOTE #", Receipt: "RECEIPT #", CreditNote: "CREDIT NOTE #",
+    PurchaseOrder: "PURCHASE ORDER #", PaymentVoucher: "PAYMENT VOUCHER #"
+  };
 
   function docHTML(d) {
     var def = typeDef(d.type);
     var b = branchInfo(d.branch);
     var logo = window.BENYKYMS_LOGO || "";
+    var isQty = !!def.qtyOnly;
     var rows = (d.lines || []).map(function (l) {
-      return "<tr><td>" + C.esc(l.description) + "</td><td>" +
-        (def.qtyOnly ? "—" : money(l.unitPrice)) + "</td><td>" + (l.qty || 1) + "</td><td>" +
-        (def.qtyOnly ? "—" : money(l.amount)) + "</td></tr>";
+      if (isQty) {
+        return "<tr><td>" + C.esc(l.description) + '</td><td class="qty">' + (l.qty || 1) + "</td></tr>";
+      }
+      return "<tr><td>" + C.esc(l.description) + '</td><td class="num">' + money(l.unitPrice) +
+        '</td><td class="qty">' + (l.qty || 1) + '</td><td class="num">' + money(l.amount) + "</td></tr>";
     }).join("");
-    var notes = String(d.terms || (settings() ? settings().terms : ""))
-      .split(/\.\s+/).map(function (x) { return x.trim(); }).filter(Boolean);
-    var pay = '<div class="pay"><h3>Payment instructions</h3>' +
-      "Bank: <b>" + C.esc(b.bankName) + "</b> · Account name: <b>" + C.esc(b.accountName) + "</b> · Account no: <b>" + C.esc(b.accountNo) + "</b><br>" +
-      "M-Pesa Paybill: <b>" + C.esc(b.paybill) + "</b> · Till: <b>" + C.esc(b.till) + "</b> · Reference: <b>" + C.esc(d.number || "your name") + "</b>" +
-      "</div>";
+
+    var rawTerms = String(d.terms || (settings() ? settings().terms : "") || "");
+    var parts = rawTerms.split(/\.\s+/).map(function (x) { return x.trim().replace(/\.$/, ""); }).filter(Boolean);
+    var payTerms = "";
+    parts = parts.filter(function (x) {
+      if (/^payment terms\s*:/i.test(x)) { payTerms = x.replace(/^payment terms\s*:\s*/i, ""); return false; }
+      return true;
+    });
+    var notes = parts;
+    var notesHTML = notes.length
+      ? '<div class="notes"><h3>' + C.esc(def.title) + ' Notes</h3><ul>' +
+        notes.map(function (n) { return "<li>" + C.esc(n) + ".</li>"; }).join("") + "</ul>" +
+        (payTerms ? '<div class="terms"><b>Payment Terms:</b> ' + C.esc(payTerms) + "</div>" : "") +
+        "</div>"
+      : (payTerms ? '<div class="notes"><div class="terms"><b>Payment Terms:</b> ' + C.esc(payTerms) + "</div></div>" : "");
+
+    var metaRows = [
+      [HEAD_LABEL[def.key] || (def.title.toUpperCase() + " #"), d.number || "DRAFT"],
+      ["Status", d.status || "Draft"],
+      ["Date Created", C.dateFmt(d.date)],
+      [def.key === "DeliveryNote" ? "Delivery Date" : def.key === "Receipt" ? "Receipt Date" : "Expiry Date", C.dateFmt(d.dueDate)]
+    ];
+    if (!isQty) metaRows.push(["Total", money(d.total)]);
+    var meta = metaRows.map(function (r) {
+      return '<tr><td class="k">' + C.esc(r[0]) + '</td><td class="v">' + C.esc(r[1]) + "</td></tr>";
+    }).join("");
+
+    var qrData = (d.number || "BENYKYMS") + " | " + (d.partyName || "Benykyms Printers");
+    var qr = "https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=" + encodeURIComponent(qrData);
+
+    var totals = "";
+    if (!isQty) {
+      totals = '<table class="totals"><tbody>' +
+        '<tr><td class="l">Sub Total</td><td class="v">' + money(d.subtotal) + "</td></tr>" +
+        (def.vat ? '<tr><td class="l">VAT 16%</td><td class="v">' + money(d.vat) + "</td></tr>" : "") +
+        '<tr class="grand"><td class="l">Grand Total</td><td class="v">' + money(d.total) + "</td></tr>" +
+        "</tbody></table>";
+    }
+
+    var bank = "";
+    if (!isQty && (d.status === "Issued" || ["TaxInvoice", "Receipt", "PaymentVoucher"].indexOf(def.key) !== -1)) {
+      bank = '<div class="pay"><b>Payment details:</b> Bank ' + C.esc(b.bankName) +
+        " · Account " + C.esc(b.accountNo) + " · Account name " + C.esc(b.accountName) +
+        " · M-Pesa Paybill " + C.esc(b.paybill) + " · Till " + C.esc(b.till) + "</div>";
+    }
+
+    var sign = (isQty || def.key === "PaymentVoucher")
+      ? '<div class="sign"><div>Prepared by · ' + C.esc(d.createdBy || "") + "</div><div>Received by</div></div>" : "";
+
     return '<div class="doc">' +
-      '<div class="top"><div class="brand">' + (logo ? '<img src="' + logo + '">' : "") +
-      '<div><h1>BENYKYMS PRINTERS</h1><div class="line">' + C.esc(b.phone) + " · " + C.esc(b.email) +
-      (b.website ? " · " + C.esc(b.website) : "") + "</div></div></div>" +
-      '<div class="branch"><b>' + C.esc(b.branch) + " Branch</b><br>" + C.esc(b.address) +
-      "<br>Tax ID: " + C.esc(b.kraPin) + "</div></div>" +
-      '<div class="titlebar"><div><h2>' + C.esc(def.title) + '</h2><div class="num">' + C.esc(d.number || "DRAFT") + "</div></div>" +
-      '<div class="meta">' +
-        '<div><span class="k">Status</span><span class="v">' + C.esc(d.status) + "</span></div>" +
-        '<div><span class="k">Date created</span><span class="v">' + C.dateFmt(d.date) + "</span></div>" +
-        '<div><span class="k">' + (d.type === "Receipt" ? "Received" : "Due / expiry") + '</span><span class="v">' + C.dateFmt(d.dueDate) + "</span></div>" +
-        '<div><span class="k">Total</span><span class="v">' + money(d.total) + "</span></div>" +
-      "</div></div>" +
-      '<div class="parties"><div><div class="k">' + (def.party === "supplier" ? "Supplier" : "Recipient") + '</div><div class="name">' +
-      C.esc(d.partyName || "—") + '</div><div class="line">' + C.esc(d.partyPhone || "") + "</div></div>" +
-      '<div style="text-align:right"><div class="k">Reference</div><div class="v">' + C.esc(d.reference || d.number || "—") + "</div></div></div>" +
-      '<table><thead><tr><th>Item</th><th>Price</th><th>Qty</th><th>Total</th></tr></thead><tbody>' +
-      (rows || '<tr><td colspan="4">No lines</td></tr>') + "</tbody></table>" +
-      (def.qtyOnly ? "" : '<div class="totals"><div><span>Sub Total</span><span>' + money(d.subtotal) + "</span></div>" +
-        (def.vat ? "<div><span>VAT 16%</span><span>" + money(d.vat) + "</span></div>" : "") +
-        '<div class="grand"><span>Grand Total</span><span>' + money(d.total) + "</span></div></div>") +
-      (notes.length ? '<div class="notes"><h3>' + C.esc(def.title) + " Notes</h3><ul>" +
-        notes.map(function (n) { return "<li>" + C.esc(n) + ".</li>"; }).join("") + "</ul></div>" : "") +
-      (d.notes ? '<div class="notes">' + C.esc(d.notes) + "</div>" : "") +
-      (d.status === "Issued" || d.type === "Receipt" || d.type === "PaymentVoucher" ? pay : "") +
-      '<div class="sign"><div>Prepared by · ' + C.esc(d.createdBy || "") + "</div><div>Approved by · " + C.esc(d.approvedBy || "") + "</div><div>Received by</div></div>" +
-      '<div class="foot"><span>Benykyms Printers · ' + C.esc(b.branch) + "</span><span>" + C.esc(d.number || "Draft") + "</span></div>" +
+      '<div class="head">' +
+        '<div class="logo">' + (logo ? '<img src="' + logo + '" alt="Benykyms">' : "") + "</div>" +
+        '<div class="company"><h1>BENYKYMS PRINTERS</h1>' +
+          "<p>Phone: " + C.esc(b.phone) + "</p>" +
+          "<p>P.O Box 315-10200, Muranga,</p>" +
+          "<p>Email: " + C.esc(b.email) + "</p>" +
+          "<p>Tax Id: " + C.esc(b.kraPin) + "</p>" +
+          '<p class="branch">' + C.esc(b.branch) + " Branch</p></div>" +
+        '<div class="docid"><div class="label">' + C.esc(HEAD_LABEL[def.key] || def.title) + "</div>" +
+          '<div class="no">' + C.esc(d.number || "DRAFT") + "</div>" +
+          '<img class="qr" src="' + qr + '" alt="QR"></div>' +
+      "</div>" +
+      '<div class="rule"></div>' +
+      '<div class="parties"><div class="recipient"><b>' + (def.party === "supplier" ? "Supplier:" : "Recipient:") + "</b>" +
+        '<div class="name">' + C.esc(d.partyName || "—") + "</div>" +
+        '<div>' + C.esc(d.partyPhone || "") + "</div><div>Kenya</div></div>" +
+        '<table class="meta"><tbody>' + meta + "</tbody></table></div>" +
+      '<div class="section">' + C.esc(def.title) + '</div><div class="section-rule"></div>' +
+      notesHTML +
+      '<table class="items"><thead><tr><th>Item</th>' +
+        (isQty ? '<th class="qty">Qty</th>' : '<th class="num">Price</th><th class="qty">Qty</th><th class="num">Total</th>') +
+        "</tr></thead><tbody>" + (rows || '<tr><td colspan="4">No lines</td></tr>') + "</tbody></table>" +
+      totals + bank + sign +
+      '<div class="foot"><span class="tel">Phone: ' + C.esc(b.phone) + "</span>" +
+        '<span class="mail">Email: ' + C.esc(b.email) + "</span>" +
+        "<span>Website: " + C.esc(b.website || "www.benykyms.com") + "</span></div>" +
       "</div>";
   }
 
@@ -330,7 +393,11 @@
     w.document.write('<!doctype html><html><head><title>' + C.esc(typeDef(d.type).title + " " + (d.number || "DRAFT")) +
       "</title><style>" + DOC_CSS + "</style></head><body>" + docHTML(d) + "</body></html>");
     w.document.close();
-    setTimeout(function () { w.print(); }, 350);
+    var printed = false;
+    var go = function () { if (printed) return; printed = true; try { w.focus(); w.print(); } catch (e) {} };
+    var img = w.document.querySelector("img.qr");
+    if (img) { img.onload = go; img.onerror = go; }
+    setTimeout(go, 1500);
   }
 
   // ---------------------------------------------------------------- seed
