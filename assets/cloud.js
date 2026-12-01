@@ -155,6 +155,7 @@
     if (["director", "hr", "marketing"].indexOf(profile.role) !== -1) profile.branch = "All";
     window.CLOUD_PROFILE = profile;
     window.CLOUD_COLLECTIONS = await loadRecords();
+    last = snapshot(window.CLOUD_COLLECTIONS);
     resolveReady();
   }
 
