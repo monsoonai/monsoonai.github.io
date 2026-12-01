@@ -312,7 +312,8 @@
     } else if (tab === "payroll") {
       var slips = C.coll("payslips").filter(function (p) { return p.employeeId === e.id; })
         .sort(function (a, b) { return b.month.localeCompare(a.month); });
-      body = C.canSeeSalary()
+      var own = (window.CLOUD_MODE && C.hr && C.hr.currentEmployee) ? (C.hr.currentEmployee() || {}).id === e.id : false;
+      body = (C.canSeeSalary() || own)
         ? '<div class="table-wrap"><table class="data"><thead><tr><th>Month</th><th class="num">Gross</th><th class="num">PAYE</th><th class="num">NSSF</th><th class="num">SHIF</th><th class="num">Net</th><th></th></tr></thead><tbody>' +
           (slips.length ? slips.map(function (p) {
             return "<tr><td>" + C.monthLabel(p.month) + '</td><td class="num">' + C.money(p.gross) +
@@ -321,7 +322,7 @@
               '</td><td class="actions"><button class="btn sm ghost" data-action="payslipOpen" data-id="' + p.id + '">View</button></td></tr>';
           }).join("") : '<tr><td colspan="7">' + C.ui.empty("wallet", "No payslips yet") + "</td></tr>") +
           "</tbody></table></div>"
-        : '<div class="callout warn">' + C.icon("lock") + "<div>Payslips are restricted to HR, Finance and Director roles.</div></div>";
+        : '<div class="callout warn">' + C.icon("lock") + "<div>Payslips are private to each employee and to HR/Finance/Directors.</div></div>";
     } else if (tab === "performance") {
       var reviews = C.coll("reviews").filter(function (r) { return r.employeeId === e.id; });
       var kpis = C.coll("kpis").filter(function (k) { return k.employeeId === e.id; });
@@ -1035,6 +1036,10 @@
   C.actions.payslipOpen = function (d) {
     var slip = C.byId("payslips", d.id);
     if (!slip) return;
+    var me = (window.CLOUD_MODE && C.hr && C.hr.currentEmployee) ? C.hr.currentEmployee() : null;
+    if (window.CLOUD_MODE && !C.canSeeSalary() && (!me || slip.employeeId !== me.id)) {
+      C.toast("You can only open your own payslip.", "error"); return;
+    }
     var e = C.emp(slip.employeeId) || {};
     var rows = [
       ["Basic salary", slip.basic], ["House allowance", slip.houseAllowance], ["Transport allowance", slip.transportAllowance]
@@ -1283,7 +1288,8 @@
       var staff = activeEmps().slice().sort(function (a, b) { return a.fullName.localeCompare(b.fullName); });
       if (!staff.length) return C.ui.empty("users", "No employee records", "Add staff before using self-service.");
       var v = S.view.self || (S.view.self = {});
-      var e = C.emp(v.id) || staff[0];
+      var me = (window.CLOUD_MODE && C.hr && C.hr.currentEmployee) ? C.hr.currentEmployee() : null;
+      var e = me || C.emp(v.id) || staff[0];
       var year = (S.meta.asOf || C.todayISO()).slice(0, 4);
       var annual = (e.leaveBalanceAnnual || 21) - leaveUsed(e.id, "Annual", year);
       var sick = (e.leaveBalanceSick || 10) - leaveUsed(e.id, "Sick", year);
@@ -1305,10 +1311,13 @@
             '<span class="badge green">' + C.esc(e.status) + '</span><span class="badge muted">' + C.esc(e.number) + "</span></div>" +
             '<h2 style="font-size:18px">' + C.esc(e.fullName) + "</h2>" +
             '<div class="tiny muted">' + C.esc(e.position) + " · " + C.esc(C.deptName(e.departmentId)) + " · " + C.esc(e.branch) + " branch</div></div>" +
-            '<div style="min-width:220px"><label class="field"><span>Demo identity</span>' +
-            '<select class="select" data-change="selfPick">' + staff.map(function (s) {
-              return '<option value="' + s.id + '"' + (s.id === e.id ? " selected" : "") + ">" + C.esc(s.fullName) + " · " + C.esc(s.position) + "</option>";
-            }).join("") + "</select></label></div>" +
+            (me
+              ? '<div style="min-width:180px"><label class="field"><span>Signed in</span>' +
+                '<input class="input" value="' + C.esc(me.number) + '" disabled></label></div>'
+              : '<div style="min-width:220px"><label class="field"><span>Demo identity</span>' +
+                '<select class="select" data-change="selfPick">' + staff.map(function (s) {
+                  return '<option value="' + s.id + '"' + (s.id === e.id ? " selected" : "") + ">" + C.esc(s.fullName) + " · " + C.esc(s.position) + "</option>";
+                }).join("") + "</select></label></div>") +
           "</div>" +
         "</div></div>" +
 

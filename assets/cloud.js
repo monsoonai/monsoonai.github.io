@@ -248,6 +248,77 @@
     return rpc("cancel_leave", { p_leave_id: id });
   };
 
+  // ---------------------------------------------------------------- live inbox
+  var inboxTimer = null;
+  function isApprover() {
+    return ["director", "hr", "bm_thika", "bm_muranga"].indexOf((window.CLOUD_PROFILE || {}).role) !== -1;
+  }
+  async function pollInbox() {
+    if (!session || document.hidden || !window.CRM || document.querySelector(".modal")) return;
+    try {
+      await ensureToken();
+      var res = await authFetch("/rest/v1/records?select=collection,id,branch,data&collection=in.(leaveRequests,notifications)&order=collection,id");
+      if (!res.ok) return;
+      var rows = await res.json();
+      var byCollection = { leaveRequests: [], notifications: [] };
+      rows.forEach(function (r) {
+        if (byCollection[r.collection]) byCollection[r.collection].push(r.data);
+      });
+      var C = window.CRM;
+      var beforePending = (C.coll("leaveRequests") || []).filter(function (l) { return l.status === "Pending"; }).length;
+      var changed = false, addedNotes = false;
+
+      ["leaveRequests", "notifications"].forEach(function (coll) {
+        var byId = {};
+        (C.coll(coll) || []).forEach(function (x) { byId[x.id] = x; });
+        byCollection[coll].forEach(function (remote) {
+          var local = byId[remote.id];
+          if (!local || JSON.stringify(local) !== JSON.stringify(remote)) {
+            byId[remote.id] = remote;
+            last[keyOf(coll, remote.id)] = JSON.stringify(remote);
+            changed = true;
+          }
+        });
+        C.state.collections[coll] = Object.keys(byId).map(function (id) { return byId[id]; });
+      });
+
+      if (isApprover()) {
+        var me = window.CLOUD_PROFILE.employee_id;
+        var notes = C.coll("notifications") || [];
+        (C.coll("leaveRequests") || []).filter(function (l) { return l.status === "Pending"; }).forEach(function (l) {
+          var already = notes.some(function (n) { return n.leaveId === l.id && n.employeeId === me; });
+          if (already) return;
+          notes.unshift({
+            id: C.nextId("NTF", notes),
+            employeeId: me,
+            leaveId: l.id,
+            branch: l.branch || window.CLOUD_PROFILE.branch || null,
+            title: "Leave request awaiting your decision",
+            body: (C.empName(l.employeeId) || l.employeeId) + " · " + l.type + " · " + l.days + " day(s)",
+            read: false,
+            at: new Date().toISOString(),
+            link: "leave"
+          });
+          addedNotes = true; changed = true;
+        });
+      }
+
+      if (changed && C.state.ui.page === "leave") C.render();
+      if (addedNotes) C.persist();
+      var afterPending = (C.coll("leaveRequests") || []).filter(function (l) { return l.status === "Pending"; }).length;
+      if (afterPending > beforePending && isApprover()) {
+        C.toast("New leave request awaiting your decision.");
+      }
+    } catch (e) {
+      console.error("inbox poll", e);
+    }
+  }
+  function startInboxPolling() {
+    if (inboxTimer) clearInterval(inboxTimer);
+    setTimeout(pollInbox, 2500);
+    inboxTimer = setInterval(pollInbox, 12000);
+  }
+
   function addTopbarActions() {
     var host = document.querySelector(".topbar-actions");
     if (!host || document.getElementById("cloudSignOut")) return;
@@ -266,6 +337,7 @@
       var profile = await loadProfile();
       await startApp(profile);
       setTimeout(addTopbarActions, 600);
+      setTimeout(startInboxPolling, 1800);
     } catch (e) {
       clearSession();
       showLogin(e.message || "Please sign in");

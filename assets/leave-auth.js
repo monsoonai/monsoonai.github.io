@@ -222,13 +222,22 @@
         return /branch manager/i.test(x.position) && norm(x.branch) === norm(e.branch);
       });
       var rec = {
-        id: C.nextId("LV", coll("leaveRequests")), employeeId: e.id, type: document.getElementById("lvType").value,
+        id: C.nextId("LV", coll("leaveRequests")), employeeId: e.id, branch: e.branch,
+        type: document.getElementById("lvType").value,
         from: from, to: to, days: days, reason: document.getElementById("lvReason").value,
         handover: document.getElementById("lvHandover").value, status: "Pending",
         submittedAt: new Date().toISOString(), submittedBy: me ? me.fullName : "",
         routedTo: bm ? bm.id : "EMP-003", requestedAt: today()
       };
       coll("leaveRequests").unshift(rec);
+      if (window.CLOUD_MODE) {
+        // RLS only lets staff write their own leave row. Approvers see it through
+        // the shared leave inbox; audit/notification rows are created server-side
+        // on decision, so do not queue cross-user records here.
+        C.persist(); C.closeLayer(); C.render();
+        C.toast("Leave request submitted to " + (bm ? bm.fullName : "HR") + ".");
+        return;
+      }
       audit(rec, "submitted", "Application submitted");
       if (bm) notify(bm.id, "Leave request awaiting your decision", e.fullName + " · " + rec.type + " · " + days + " day(s)");
       notify("EMP-003", "Leave request submitted", e.fullName + " · " + rec.type + " · " + days + " day(s)");
