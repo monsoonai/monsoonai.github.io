@@ -13,6 +13,7 @@
 
   window.CLOUD_MODE = true;
   window.CLOUD_META = cfg.meta || {};
+  window.CLOUD_DEPARTMENTS = cfg.departments || {};
 
   var resolveReady;
   window.CLOUD_READY = new Promise(function (resolve) { resolveReady = resolve; });

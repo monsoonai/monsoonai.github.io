@@ -428,7 +428,12 @@
   function emp(id) { return byId("employees", id); }
   function dept(id) { return byId("departments", id); }
   function empName(id) { var e = emp(id); return e ? e.fullName : "—"; }
-  function deptName(id) { var d = dept(id); return d ? d.name : "—"; }
+  function deptName(id) {
+    var d = dept(id);
+    if (d) return d.name;
+    if (window.CLOUD_DEPARTMENTS && window.CLOUD_DEPARTMENTS[id]) return window.CLOUD_DEPARTMENTS[id];
+    return "—";
+  }
   function can(role, page) {
     var allowed = PAGE_ROLES[page];
     return !allowed || allowed.indexOf(role || state.ui.role) !== -1;
