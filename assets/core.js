@@ -975,7 +975,8 @@
               '<input id="globalSearch" type="search" placeholder="Search leads, staff, tasks…" autocomplete="off" aria-label="Global search">' +
               "<kbd>Ctrl K</kbd></div>" +
             '<button class="btn primary" data-action="newLead">' + icon("plus") + "<span>New lead</span></button>" +
-            (cloudMode ? '<button class="btn sm ghost" id="cloudSignOut" data-action="cloudLogout">Sign out</button>' : "") +
+            (cloudMode ? '<button class="btn sm ghost" data-action="cloudPassword" title="Change password">Password</button>' +
+              '<button class="btn sm ghost" id="cloudSignOut" data-action="cloudLogout">Sign out</button>' : "") +
             '<button class="icon-btn" data-action="toggleTheme" aria-label="Toggle theme" title="Toggle light / dark">' +
               icon(state.ui.theme === "dark" ? "sun" : "moon") + "</button>" +
           "</div>" +
@@ -1298,6 +1299,10 @@
   ACTIONS.nav = function (d) { go(d.page); };
   ACTIONS.cloudLogout = function () {
     if (window.CLOUD_LOGOUT) window.CLOUD_LOGOUT();
+  };
+
+  ACTIONS.cloudPassword = function () {
+    if (window.CLOUD_CHANGE_PASSWORD) window.CLOUD_CHANGE_PASSWORD();
   };
 
   ACTIONS.toggleTheme = toggleTheme;

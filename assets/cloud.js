@@ -244,6 +244,63 @@
     last = snapshot(window.CLOUD_COLLECTIONS);
     window.CRM.render();
   };
+  window.CLOUD_CHANGE_PASSWORD = function () {
+    var C = window.CRM;
+    if (!C || !session || !session.user || !session.user.email) return;
+    C.openLayer('<div class="modal" role="dialog" aria-modal="true" aria-label="Change password">' +
+      '<div class="modal-head"><div><h2>Change password</h2><p>' + esc(session.user.email) + "</p></div>" +
+      '<button class="icon-btn" data-action="closeLayer" style="margin-left:auto">' + C.icon("x") + "</button></div>" +
+      '<div class="modal-body"><div class="form-grid">' +
+        '<div class="field full"><span>Current password</span><input class="input" id="cpCurrent" type="password" autocomplete="current-password"></div>' +
+        '<div class="field"><span>New password</span><input class="input" id="cpNew" type="password" autocomplete="new-password"></div>' +
+        '<div class="field"><span>Confirm new password</span><input class="input" id="cpConfirm" type="password" autocomplete="new-password"></div>' +
+      "</div>" +
+      '<div class="hint" style="margin-top:10px">Use at least 8 characters. This changes your login password immediately.</div>' +
+      '<div class="cloud-error" id="cpError"></div></div>' +
+      '<div class="modal-foot"><button class="btn" data-action="closeLayer">Cancel</button>' +
+      '<button class="btn primary" id="cpSave">Change password</button></div></div>');
+    document.getElementById("cpSave").addEventListener("click", async function () {
+      var err = document.getElementById("cpError");
+      var cur = document.getElementById("cpCurrent").value;
+      var nw = document.getElementById("cpNew").value;
+      var cf = document.getElementById("cpConfirm").value;
+      err.textContent = "";
+      if (nw.length < 8) { err.textContent = "New password must be at least 8 characters."; return; }
+      if (nw !== cf) { err.textContent = "The new passwords do not match."; return; }
+      var btn = document.getElementById("cpSave");
+      btn.disabled = true;
+      try {
+        var auth = await fetch(cfg.url + "/auth/v1/token?grant_type=password", {
+          method: "POST",
+          headers: { apikey: cfg.anon, "Content-Type": "application/json" },
+          body: JSON.stringify({ email: session.user.email, password: cur })
+        });
+        if (!auth.ok) throw new Error("Current password is incorrect.");
+        var tokens = await auth.json();
+        var upd = await fetch(cfg.url + "/auth/v1/user", {
+          method: "PUT",
+          headers: { apikey: cfg.anon, Authorization: "Bearer " + tokens.access_token, "Content-Type": "application/json" },
+          body: JSON.stringify({ password: nw })
+        });
+        if (!upd.ok) {
+          var body = await upd.json().catch(function () { return {}; });
+          throw new Error(body.msg || body.message || "Could not change password.");
+        }
+        saveSession({
+          access_token: tokens.access_token,
+          refresh_token: tokens.refresh_token,
+          expires_at: Date.now() + (tokens.expires_in || 3600) * 1000 - 60000,
+          user: tokens.user || session.user
+        });
+        C.closeLayer();
+        C.toast("Password changed. Use your new password next time.");
+      } catch (e) {
+        err.textContent = e.message || String(e);
+        btn.disabled = false;
+      }
+    });
+  };
+
   window.CLOUD_LOGOUT = function () {
     clearSession();
     location.reload();
